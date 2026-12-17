@@ -70,4 +70,7 @@ export const emailjs = {
   publicKey: process.env.NEXT_PUBLIC_EMAILJS_PUBLIC_KEY ?? "rR40-fTf6WfQZmONi",
 };
 
-export const credits = "3D spaceman by wallmasterr, CC BY 4.0.";
+/* Shown on /credits, which the footer links to. */
+export const credits = [
+  { what: "3D spaceman model", author: "wallmasterr", licence: "CC BY 4.0", licenceUrl: "https://creativecommons.org/licenses/by/4.0/" },
+];

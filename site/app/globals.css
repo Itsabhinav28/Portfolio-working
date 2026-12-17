@@ -301,3 +301,9 @@ footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;paddin
 button:disabled{cursor:default;opacity:.7}
 .mcards{display:grid;gap:8px;justify-items:start}.mcards .mcard{width:min(100%,440px)}
 .say input{max-width:100%}
+
+/* footer link and the /credits page */
+footer a{color:inherit;opacity:.7;text-decoration:underline;text-underline-offset:3px}footer a:hover{opacity:1}
+.credits{max-width:640px;margin:0 auto;padding:clamp(40px,12vh,120px) 24px;font-size:14px;line-height:1.7}
+.credits h1{font-family:var(--display);font-size:clamp(28px,5vw,44px);margin:28px 0 18px}
+.credits ul{margin:0;padding-left:18px}.credits a{color:inherit;text-underline-offset:3px}

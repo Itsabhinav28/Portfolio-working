@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
-import { credits, emailjs, profile } from "@/content/site";
+import { emailjs, profile } from "@/content/site";
 import { prefersReducedMotion, runtime } from "@/lib/runtime";
 import { SectionLink } from "./Links";
 
@@ -171,7 +171,7 @@ export function Contact() {
       </div>
       <footer className="mono">
         <span>
-          © {new Date().getFullYear()} {profile.fullName}. {credits}
+          © {new Date().getFullYear()} {profile.fullName}. <a href="/credits">Credits</a>
         </span>
         <span>{profile.location}</span>
       </footer>
