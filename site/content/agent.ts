@@ -2,6 +2,7 @@ import { awards, moreWins } from "./awards";
 import { missions } from "./experience";
 import { projects } from "./projects";
 import { profile, skills, type SectionId } from "./site";
+import type { Effect } from "./eggs";
 import { approach, awardNotes, clarifications, education, headline, leadership, otherProjects, projectDetails, resumeSkills, roleDetails } from "./knowledge";
 
 export type ItemKind = "project" | "role" | "award";
@@ -13,6 +14,10 @@ export type AgentAnswer = {
   fit?: [string, number][];
   cards?: AgentCard[];
   sources: AgentSource[];
+  /* a joke link from the approved list in eggs.ts */
+  link?: { label: string; href: string };
+  /* something the page does when the answer lands */
+  effect?: Effect;
 };
 export type Starter = AgentAnswer & { q: string; tag: string };
 

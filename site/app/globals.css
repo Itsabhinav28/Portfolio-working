@@ -247,7 +247,8 @@ button.mag{cursor:pointer}
 .mcard span{display:flex;flex-direction:column;gap:3px;min-width:0}.mcard b{font-size:15px}.mcard small{font-family:var(--mono);font-size:11px;color:var(--mute)}
 .mcard i{margin-left:auto;font-style:normal;color:#67e8f9;transition:translate .3s}.mcard:hover{border-color:#67e8f9;background:rgba(103,232,249,.08);translate:0 -2px}.mcard:hover i{translate:4px 0}
 .src{display:flex;flex-wrap:wrap;gap:8px}
-.src button{min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:transparent;font-family:var(--mono);font-size:12px;color:#67e8f9;transition:background .25s}.src button:hover{background:rgba(103,232,249,.12)}
+.src a{display:inline-flex;align-items:center;text-decoration:underline;text-underline-offset:3px}
+.src button,.src a{min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:transparent;font-family:var(--mono);font-size:12px;color:#67e8f9;transition:background .25s}.src button:hover,.src a:hover{background:rgba(103,232,249,.12)}
 .fit{display:flex;flex-direction:column;gap:10px;width:min(100%,440px);padding:14px 16px;border:1px solid var(--line);border-radius:16px;background:rgba(255,255,255,.04)}
 .fit div{display:flex;flex-direction:column;gap:4px;font-family:var(--mono);font-size:12px;color:var(--mute)}
 .fit u{display:block;height:6px;border-radius:6px;background:var(--line);overflow:hidden;text-decoration:none}
