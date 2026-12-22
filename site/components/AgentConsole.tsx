@@ -6,6 +6,8 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { starters, type AgentAnswer, type AgentCard } from "@/content/agent";
 import { agentBus } from "@/lib/agent-bus";
 import { finePointer, goTo, prefersReducedMotion, runtime } from "@/lib/runtime";
+import { world } from "@/lib/motion/scope";
+import type { Effect } from "@/content/eggs";
 import type { SectionId } from "@/content/site";
 
 type Msg =
@@ -35,11 +37,29 @@ export function AgentConsole() {
   const nextId = useRef(1);
   const busyRef = useRef(false);
   const timers = useRef<number[]>([]);
+  const gagUsed = useRef(false);
   const msgsRef = useRef<Msg[]>([]);
   msgsRef.current = msgs;
 
   const patch = (id: number, change: Partial<Extract<Msg, { role: "bot" }>>) =>
     setMsgs((list) => list.map((m) => (m.id === id && m.role === "bot" ? { ...m, ...change } : m)));
+
+  /* page effects an answer can set off */
+  const play = (effect: Effect) => {
+    if (effect === "contact") {
+      timers.current.push(window.setTimeout(() => { setOpen(false); goTo("contact"); }, 1400));
+      return;
+    }
+    if (prefersReducedMotion()) return;
+    if (effect === "barrel_roll") {
+      gsap.fromTo(drawer.current, { rotation: 0 }, { rotation: 360, duration: 1.2, ease: "power2.inOut", clearProps: "rotation", overwrite: "auto" });
+      gsap.to(world.spin, { y: world.spin.y + Math.PI * 4, duration: 1.4, ease: "power2.inOut" });
+    } else {
+      /* let the sky show through the chat's backdrop while the stars rush past */
+      gsap.timeline().to(world.warp, { boost: 0.11, duration: 0.9, ease: "power2.in" }).to(world.warp, { boost: 0, duration: 1.6, ease: "power2.out" }, "+=1.8");
+      gsap.timeline().to(scrim.current, { opacity: 0.15, duration: 0.6 }).to(scrim.current, { opacity: 1, duration: 0.9 }, "+=3");
+    }
+  };
 
   /* ask a question: a suggested one answers from local data, anything else goes to the server */
   const ask = useCallback(async (question: string, starter?: AgentAnswer) => {
@@ -67,11 +87,12 @@ export function AgentConsole() {
         const res = await fetch("/api/ask", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ question, history }),
+          body: JSON.stringify({ question, history, gagUsed: gagUsed.current }),
         });
         const data = (await res.json()) as Partial<AgentAnswer> & { mode?: string };
-        setBasic(data.mode === "basic");
-        full = typeof data.answer === "string" && data.answer ? { answer: data.answer, sources: data.sources ?? [], cards: data.cards, fit: data.fit } : OFFLINE;
+        if (data.mode !== "egg") setBasic(data.mode === "basic");
+        if (data.link) gagUsed.current = true;
+        full = typeof data.answer === "string" && data.answer ? { answer: data.answer, sources: data.sources ?? [], cards: data.cards, fit: data.fit, link: data.link, effect: data.effect } : OFFLINE;
       } catch {
         full = OFFLINE;
       }
@@ -81,6 +102,7 @@ export function AgentConsole() {
       patch(botId, { phase: "done", text: full.answer, full });
       busyRef.current = false;
       setBusy(false);
+      if (full.effect) play(full.effect);
     };
     if (reduced) return finish();
 
@@ -302,6 +324,13 @@ function Extras({ a, jump }: { a: AgentAnswer; jump: (to: SectionId, item?: Agen
               <i>→</i>
             </button>
           ))}
+        </div>
+      ) : null}
+      {a.link ? (
+        <div className="src pop">
+          <a href={a.link.href} target="_blank" rel="noopener noreferrer">
+            {a.link.label} ↗
+          </a>
         </div>
       ) : null}
       {a.sources.length ? (
