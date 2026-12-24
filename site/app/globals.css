@@ -347,7 +347,7 @@ footer a{color:inherit;opacity:.7;text-decoration:underline;text-underline-offse
 .drawer.voice .dh .who b{font-family:var(--mono);font-size:13px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:#9fe9f5}
 .drawer.voice .dh .who b::after{content:" · voice link";color:var(--mute)}
 .drawer.voice .dh .snd{margin-left:auto}
-main,.nav,.guide{transition:opacity .6s}
+html.vfade main,html.vfade .nav,html.vfade .guide{transition:opacity .6s}
 html.voice main,html.voice .nav,html.voice .guide,html.voice .prog{opacity:0!important;pointer-events:none}
 .scrim{transition:background .7s,backdrop-filter .7s}
 html.voice .scrim{background:radial-gradient(60% 55% at 50% 42%,rgba(46,26,110,.3),rgba(2,3,10,.72) 75%);-webkit-backdrop-filter:none;backdrop-filter:none}
