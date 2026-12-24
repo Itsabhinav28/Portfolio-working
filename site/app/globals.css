@@ -311,8 +311,65 @@ footer a{color:inherit;opacity:.7;text-decoration:underline;text-underline-offse
 
 /* voice */
 .dh button.snd{display:grid;place-items:center;color:var(--mute)}.dh button.snd:hover{rotate:none}.dh button.snd.on{color:#a5f3fc;border-color:rgba(165,243,252,.5)}
-.inp button.mic{display:grid;place-items:center;background:transparent;border:1px solid var(--line);color:var(--ink)}.inp button.mic:hover{background:rgba(255,255,255,.1)}
-.inp button.mic.rec{background:#f43f5e;border-color:#f43f5e;color:#fff;animation:micpulse 1.2s ease-out infinite}
-.inp button.mic:disabled{opacity:.4}
-@keyframes micpulse{0%{box-shadow:0 0 0 0 rgba(244,63,94,.6)}100%{box-shadow:0 0 0 14px rgba(244,63,94,0)}}
-@media (prefers-reduced-motion:reduce){.inp button.mic.rec{animation:none}}
+/* voice mode: the talking orb */
+.inp button.talk{display:flex;align-items:center;gap:8px;width:auto;padding:0 14px 0 10px;background:rgba(139,92,246,.16);border:1px solid rgba(167,139,250,.55);color:var(--ink);font-size:14px;font-weight:600}
+.inp button.talk:hover{background:rgba(139,92,246,.32);scale:1.04}.inp button.talk:disabled{opacity:.4}
+.inp button.talk .orb{width:22px;height:22px}.inp button.talk .orb::after{inset:4px}
+.vstage{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;gap:18px;padding:clamp(20px,5vh,44px) clamp(18px,4vw,36px) 22px;text-align:center;scrollbar-width:thin}
+.vstage>*{flex:none}
+.vorb{--lvl:0;--spd:14s;position:relative;width:clamp(140px,30vh,220px);aspect-ratio:1;margin:clamp(8px,3vh,28px) 0;padding:0;border:0;border-radius:50%;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.vorb:disabled{cursor:default}
+.vorb span{position:absolute;border-radius:50%;pointer-events:none}
+.vorb .halo{inset:-20%;border:0;background:conic-gradient(from 0deg,#67e8f9,#a78bfa,#f0abfc,#67e8f9);filter:blur(36px);opacity:calc(.3 + var(--lvl)*.6);scale:calc(1 + var(--lvl)*.3);animation:orbspin 9s linear infinite}
+.vorb .core{inset:17%;background:radial-gradient(circle at 35% 30%,#fff,#c4b5fd 34%,#5b21b6 60%,#0b0c22 88%);box-shadow:inset 0 0 44px rgba(103,232,249,.45),0 0 60px rgba(139,92,246,.75);scale:calc(1 + var(--lvl)*.24);transition:filter .5s}
+.vorb .vr{inset:0;border:2px solid transparent;-webkit-mask:linear-gradient(#000 0 0) padding-box,linear-gradient(#000 0 0);mask:linear-gradient(#000 0 0) padding-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:orbspin var(--spd) linear infinite;scale:calc(1 + var(--lvl)*.1)}
+.vorb .r1{background:conic-gradient(from 0deg,transparent 0 50%,#67e8f9 82%,#fff) border-box}
+.vorb .r2{inset:7%;border-width:1.5px;background:conic-gradient(from 180deg,transparent 0 60%,#f0abfc 88%,#fff) border-box;animation-direction:reverse;animation-duration:calc(var(--spd)*.7)}
+.vorb .r3{inset:-9%;border-width:1px;background:conic-gradient(from 90deg,transparent 0 35%,rgba(167,139,250,.9) 55%,transparent 75%) border-box;animation-duration:calc(var(--spd)*1.6);scale:calc(1 + var(--lvl)*.2)}
+.vorb.idle{opacity:.85}.vorb.idle:hover{opacity:1}
+.vorb.listening{--spd:5s}.vorb.listening .core{filter:hue-rotate(-50deg) saturate(1.2)}
+.vorb.thinking{--spd:1s}.vorb.thinking .core{filter:saturate(.7) brightness(.85)}
+.vorb.speaking{--spd:2.6s}.vorb.speaking .core{filter:brightness(1.15)}
+.vstate{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#9fe9f5}
+.vstate i{width:7px;height:7px;border-radius:50%;background:#67e8f9;box-shadow:0 0 10px #67e8f9}
+.vstate.idle i{background:var(--mute);box-shadow:none}.vstate.listening i{background:#34d399;box-shadow:0 0 10px #34d399;animation:blink 1s steps(2) infinite}.vstate.thinking i{background:#a78bfa;box-shadow:0 0 10px #a78bfa}.vstate.speaking i{background:#f0abfc;box-shadow:0 0 10px #f0abfc}
+.vcap{margin:0;max-width:580px;font-size:clamp(17px,2.2vw,21px);line-height:1.5;color:#eceafd;min-height:3em}
+.vcap.you{color:#a5f3fc;font-style:italic}
+.vstage .mcards,.vstage .src,.vstage .fit{align-self:center;justify-content:center;text-align:left}
+.vnote{font-family:var(--mono);font-size:11px;color:var(--mute)}
+.vexit{min-height:40px;padding:0 16px;border:1px solid var(--line);border-radius:999px;background:transparent;font-size:13px;color:#d6d7ee;transition:background .25s,border-color .25s}.vexit:hover{border-color:#a78bfa;background:rgba(139,92,246,.18)}
+@media (prefers-reduced-motion:reduce){.vorb .halo,.vorb .vr{animation:none}}
+/* voice mode fills the screen: the box lets go, the page fades out and only the sky and the orb stay */
+.drawer{transition:width .7s cubic-bezier(.7,0,.2,1),height .7s cubic-bezier(.7,0,.2,1),background .6s,border-color .6s,box-shadow .6s}
+.drawer.voice{width:100vw;height:100vh;height:100dvh;border-radius:0!important;background:transparent;border-color:transparent;box-shadow:none}
+.drawer.voice .dh{border-color:transparent;padding:22px clamp(18px,3vw,34px)}
+.drawer.voice .dh .orb,.drawer.voice .dh .who span,.drawer.voice .dh kbd{display:none}
+.drawer.voice .dh .who b{font-family:var(--mono);font-size:13px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:#9fe9f5}
+.drawer.voice .dh .who b::after{content:" · voice link";color:var(--mute)}
+.drawer.voice .dh .snd{margin-left:auto}
+main,.nav,.guide{transition:opacity .6s}
+html.voice main,html.voice .nav,html.voice .guide,html.voice .prog{opacity:0!important;pointer-events:none}
+.scrim{transition:background .7s,backdrop-filter .7s}
+html.voice .scrim{background:radial-gradient(60% 55% at 50% 42%,rgba(46,26,110,.3),rgba(2,3,10,.72) 75%);-webkit-backdrop-filter:none;backdrop-filter:none}
+.vstage{animation:vin .7s .15s both}
+@keyframes vin{from{opacity:0;scale:.94}to{opacity:1;scale:1}}
+.drawer.voice .vorb{width:clamp(130px,24vh,240px);margin:clamp(40px,7vh,70px) 0 clamp(44px,7.5vh,76px)}
+.vorb .ticks{inset:-26%;background:repeating-conic-gradient(rgba(165,243,252,.7) 0 .8deg,transparent .8deg 6deg);-webkit-mask:radial-gradient(closest-side,transparent 93%,#000 94% 99%,transparent 100%);mask:radial-gradient(closest-side,transparent 93%,#000 94% 99%,transparent 100%);opacity:calc(.25 + var(--lvl)*.5);animation:orbspin 70s linear infinite reverse}
+.vorb.thinking .ticks{animation-duration:8s}
+.drawer.voice .vcap{max-width:860px;font-size:clamp(19px,2.5vw,28px);line-height:1.45;min-height:2.9em;text-wrap:balance}
+.vstage .mcards{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;max-width:940px}.vstage .mcards .mcard{width:min(100%,360px)}
+@media (prefers-reduced-motion:reduce){.vorb .ticks,.vstage{animation:none}.drawer{transition:none}}
+/* the orb's glow is never cut off: only the words scroll, and they fade out at the top */
+.drawer.voice{overflow:hidden}
+.vtext{flex:1 1 0;min-height:0;width:100%;overflow-y:auto;display:flex;flex-direction:column;align-items:center;gap:16px;padding:14px 0 10px;scrollbar-width:none;-webkit-mask:linear-gradient(transparent,#000 22px,#000 calc(100% - 14px),transparent);mask:linear-gradient(transparent,#000 22px,#000 calc(100% - 14px),transparent)}
+.vtext::-webkit-scrollbar{display:none}
+.vtext>*{flex:none}
+/* the answer lights up word by word as it is spoken */
+.vcap.kara span{color:rgba(236,234,253,.26);transition:color .3s,text-shadow .3s}
+.vcap.kara span.said{color:#eceafd}
+.vcap.kara span.now{color:#a5f3fc;text-shadow:0 0 18px rgba(103,232,249,.75)}
+.vtext{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){.vtext{scroll-behavior:auto}}
+.dh button.x{display:grid;place-items:center}
+.vexit{display:inline-flex;align-items:center;gap:8px}
+.vtext>*{max-width:100%}

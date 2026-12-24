@@ -8,6 +8,8 @@ import { agentBus } from "@/lib/agent-bus";
 import { finePointer, goTo, prefersReducedMotion, runtime } from "@/lib/runtime";
 import { world } from "@/lib/motion/scope";
 import { voice, type VoiceState } from "@/lib/voice";
+import { micLevel } from "@/lib/mic-level";
+import { VoiceStage, type VoicePhase } from "./VoiceStage";
 import type { Effect } from "@/content/eggs";
 import type { SectionId } from "@/content/site";
 
@@ -33,6 +35,7 @@ type Recognizer = {
   onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null;
   onend: (() => void) | null;
   onerror: ((e: { error: string }) => void) | null;
+  onaudiostart: (() => void) | null;
 };
 const recognizerClass = () => {
   const w = window as unknown as { SpeechRecognition?: new () => Recognizer; webkitSpeechRecognition?: new () => Recognizer };
@@ -42,6 +45,16 @@ const pickVoice = () => {
   const en = window.speechSynthesis.getVoices().filter((v) => v.lang.startsWith("en"));
   return en.find((v) => /natural|google uk english male|daniel|samantha/i.test(v.name)) ?? en.find((v) => v.default) ?? en[0];
 };
+
+/* what the voice should actually say: no symbols, and addresses read the way a person reads them */
+const forSpeech = (text: string) =>
+  text
+    .replace(/[*_#`→↗]/g, " ")
+    .replace(/(\w)@(\w)/g, "$1 at $2")
+    .replace(/(\w)\.(com|in|app|ai|dev|io|org)\b/g, "$1 dot $2")
+    .replace(/&/g, " and ")
+    .replace(/\s+/g, " ")
+    .trim();
 
 export function AgentConsole() {
   const [open, setOpen] = useState(false);
@@ -55,6 +68,10 @@ export function AgentConsole() {
   const [sound, setSound] = useState(false);
   const [micNote, setMicNote] = useState("");
   const [natural, setNatural] = useState<VoiceState>({ phase: "off", pct: 0 });
+  const [voiceMode, setVoiceMode] = useState(false);
+  const [talking, setTalking] = useState(false);
+  const [heard, setHeard] = useState("");
+  const [spoken, setSpoken] = useState("");
 
   const drawer = useRef<HTMLElement>(null);
   const scrim = useRef<HTMLDivElement>(null);
@@ -72,26 +89,60 @@ export function AgentConsole() {
   const soundRef = useRef(false);
   soundRef.current = sound;
 
-  /* read an answer aloud, one sentence at a time so long answers are not cut off */
-  const say = (text: string) => {
+  const voiceModeRef = useRef(false);
+  voiceModeRef.current = voiceMode;
+  /* in voice mode: listen again once the answer has been spoken */
+  const relisten = useRef(false);
+  const browserTalk = useRef(0);
+  /* set when listening is cancelled, so half-heard words are thrown away instead of sent */
+  const discard = useRef(false);
+  /* where the browser's own voice is in the answer, in words */
+  const bro = useRef({ total: 1, base: 0, at: 0, word: -1 });
+
+  /* read an answer aloud: the natural voice when it is loaded, the browser's own voice until then */
+  const say = (raw: string) => {
     if (!soundRef.current) return;
-    /* the natural voice when it is loaded, the browser's own voice until then */
+    const text = forSpeech(raw);
+    setSpoken(raw);
+    relisten.current = voiceModeRef.current;
     if (voice.say(text) || !("speechSynthesis" in window)) return;
     window.speechSynthesis.cancel();
     const v = pickVoice();
-    for (const part of text.match(/[^.!?]+[.!?]*/g) ?? [text]) {
+    const parts = text.match(/[^.!?]+[.!?]*/g) ?? [text];
+    const token = ++browserTalk.current;
+    const over = () => token === browserTalk.current && setTalking(false);
+    const count = (t: string) => t.trim().split(/\s+/).filter(Boolean).length;
+    bro.current = { total: Math.max(1, count(text)), base: 0, at: 0, word: -1 };
+    let before = 0;
+    parts.forEach((part, i) => {
       const u = new SpeechSynthesisUtterance(part.trim());
+      const base = before;
+      before += count(part);
+      u.onstart = () => token === browserTalk.current && (bro.current = { ...bro.current, base, at: performance.now(), word: -1 });
+      /* exact word positions where the browser reports them, a steady estimate where it does not */
+      u.onboundary = (e) => token === browserTalk.current && (bro.current.word = base + count(part.trim().slice(0, e.charIndex)));
       if (v) u.voice = v;
       u.lang = v?.lang ?? "en-US";
       u.rate = 1.03;
+      if (i === parts.length - 1) u.onend = u.onerror = over;
       window.speechSynthesis.speak(u);
-    }
+    });
+    setTalking(true);
+    /* some phones never report that speech ended, so check for ourselves */
+    const watch = window.setInterval(() => {
+      if (token !== browserTalk.current) return window.clearInterval(watch);
+      if (window.speechSynthesis.speaking || window.speechSynthesis.pending) return;
+      window.clearInterval(watch);
+      over();
+    }, 500);
+    timers.current.push(watch);
   };
   const hush = () => {
+    browserTalk.current++;
     voice.stop();
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    setTalking(false);
   };
-
   const patch = (id: number, change: Partial<Extract<Msg, { role: "bot" }>>) =>
     setMsgs((list) => list.map((m) => (m.id === id && m.role === "bot" ? { ...m, ...change } : m)));
 
@@ -119,6 +170,7 @@ export function AgentConsole() {
     busyRef.current = true;
     setBusy(true);
     setOpen(true);
+    setMicNote("");
     setAsked((a) => (a.includes(question) ? a : [...a, question]));
 
     const history = msgsRef.current
@@ -132,9 +184,11 @@ export function AgentConsole() {
     const reduced = prefersReducedMotion();
     let full: AgentAnswer;
     if (starter) {
-      if (!reduced) await new Promise((r) => timers.current.push(window.setTimeout(r, 850)));
+      if (!reduced && !soundRef.current) await new Promise((r) => timers.current.push(window.setTimeout(r, 850)));
       full = starter;
     } else {
+      /* if the answer is taking a moment, say a short line at once so there is no dead air */
+      const filler = window.setTimeout(() => soundRef.current && voice.filler(), 350);
       try {
         const res = await fetch("/api/ask", {
           method: "POST",
@@ -148,6 +202,7 @@ export function AgentConsole() {
       } catch {
         full = OFFLINE;
       }
+      window.clearTimeout(filler);
     }
 
     const finish = () => {
@@ -178,56 +233,117 @@ export function AgentConsole() {
     setCanHear(!!recognizerClass());
     setCanSpeak("speechSynthesis" in window || voice.supported());
     voice.onChange(setNatural);
+    voice.onTalking(setTalking);
     if ("speechSynthesis" in window) window.speechSynthesis.getVoices();
     return () => {
+      discard.current = true;
       rec.current?.abort();
+      micLevel.stop();
       hush();
     };
   }, []);
   useEffect(() => {
     if (open) return;
+    relisten.current = false;
+    discard.current = true;
     rec.current?.abort();
     hush();
+    setVoiceMode(false);
   }, [open]);
 
-  const toggleMic = () => {
-    if (listening) return rec.current?.stop();
+  const listen = () => {
     const Rec = recognizerClass();
-    if (!Rec || busyRef.current) return;
+    if (!Rec || busyRef.current || rec.current) return;
     hush();
+    relisten.current = false;
+    discard.current = false;
     setMicNote("");
-    setSound(true);
-    soundRef.current = true;
-    if (voice.supported()) voice.start();
+    setHeard("");
     const r = new Rec();
     rec.current = r;
     r.lang = "en-IN";
     r.interimResults = true;
     r.continuous = false;
-    let heard = "";
+    let said = "";
     r.onresult = (e) => {
-      heard = Array.from(e.results, (x) => x[0].transcript).join(" ").trim();
-      if (input.current) input.current.value = heard;
+      said = Array.from(e.results, (x) => x[0].transcript).join(" ").trim();
+      setHeard(said);
     };
     r.onerror = (e) => {
       if (e.error === "not-allowed" || e.error === "service-not-allowed") setMicNote("Microphone is blocked. Allow it in your browser to talk.");
-      else if (e.error === "no-speech") setMicNote("I didn't catch that. Tap the mic and try again.");
+      else if (e.error === "no-speech") setMicNote("I didn't catch that. Tap the orb and try again.");
+      else if (e.error !== "aborted") setMicNote("Voice input isn't working in this browser right now. You can type instead.");
     };
+    /* Safari says nothing at all when the microphone is refused, so give up if it never opens */
+    let live = false;
+    r.onaudiostart = () => { live = true; };
+    const giveUp = window.setTimeout(() => {
+      if (live || rec.current !== r) return;
+      discard.current = true;
+      r.abort();
+      r.onend?.();
+      setMicNote("I can't reach the microphone. Allow it in your browser settings, or type instead.");
+    }, 9000);
+    timers.current.push(giveUp);
     r.onend = () => {
+      window.clearTimeout(giveUp);
+      if (rec.current !== r) return;
       setListening(false);
+      micLevel.stop();
       rec.current = null;
-      if (!heard || !input.current) return;
-      input.current.value = "";
-      const known = starters.find((s) => s.q.toLowerCase() === heard.toLowerCase());
-      void ask(heard.slice(0, 400), known);
+      if (!said || discard.current) return;
+      const known = starters.find((s) => s.q.toLowerCase().replace(/\W/g, "") === said.toLowerCase().replace(/\W/g, ""));
+      void ask(said.slice(0, 400), known);
     };
     try {
       r.start();
       setListening(true);
+      void micLevel.start();
     } catch {
+      rec.current = null;
       setMicNote("Couldn't start the microphone.");
     }
   };
+
+  /* voice mode: the orb takes over the chat and the conversation runs hands-free */
+  const enterVoice = () => {
+    setVoiceMode(true);
+    setSound(true);
+    soundRef.current = true;
+    if (voice.supported()) voice.start();
+    listen();
+  };
+  const exitVoice = () => {
+    relisten.current = false;
+    discard.current = true;
+    rec.current?.abort();
+    hush();
+    setVoiceMode(false);
+  };
+  const onOrb = () => {
+    if (listening) return rec.current?.stop();
+    if (talking) {
+      /* interrupt: stop talking now, and listen as soon as the answer has finished printing */
+      hush();
+      if (!busyRef.current) return listen();
+      relisten.current = true;
+      return;
+    }
+    if (!busyRef.current) listen();
+  };
+  /* voice mode takes the whole screen: the page fades out and the stars rush past once */
+  useEffect(() => {
+    document.documentElement.classList.toggle("voice", voiceMode);
+    if (voiceMode && !prefersReducedMotion()) gsap.timeline().to(world.warp, { boost: 0.09, duration: 0.5, ease: "power2.in" }).to(world.warp, { boost: 0, duration: 1.4, ease: "power2.out" });
+    return () => document.documentElement.classList.remove("voice");
+  }, [voiceMode]);
+  useEffect(() => {
+    if (!voiceMode || !relisten.current || talking || busy || listening) return;
+    relisten.current = false;
+    const t = window.setTimeout(listen, 400);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [voiceMode, talking, busy, listening]);
 
   const toggleSound = () => {
     if (sound) hush();
@@ -319,15 +435,39 @@ export function AgentConsole() {
 
   const rest = starters.filter((s) => !asked.includes(s.q));
 
+  /* what the orb shows */
+  const phase: VoicePhase = listening ? "listening" : talking ? "speaking" : busy ? "thinking" : "idle";
+  const lastBot = msgs.findLast((m) => m.role === "bot") as Extract<Msg, { role: "bot" }> | undefined;
+  const lastMe = msgs.findLast((m) => m.role === "me");
+  const caption =
+    phase === "listening" ? heard || "I'm listening. Ask me about Abhinav."
+    : lastBot?.phase === "thinking" ? `“${lastMe?.text ?? ""}”`
+    : lastBot ? lastBot.text
+    : micNote || "Tap the orb and ask me anything about Abhinav.";
+  const stageNote = micNote && phase === "idle" && lastBot ? micNote
+    : basic ? "AI answers are paused for a few minutes (visitor limit). Until then I answer from a simpler lookup."
+    : natural.phase === "loading" ? `loading the natural voice… ${natural.pct}% (one time, using the basic voice until then)` : "";
+  const stageProgress = () => {
+    if (!talking) return 1;
+    if (voice.ready()) return voice.progress();
+    const b = bro.current;
+    if (!b.at) return 0;
+    const word = b.word >= 0 ? b.word : b.base + ((performance.now() - b.at) / 1000) * 2.7;
+    return Math.min(1, word / b.total);
+  };
+  /* the answer being spoken, word by word, once there is one */
+  const stageWords = phase !== "listening" && lastBot && lastBot.phase !== "thinking" && spoken ? spoken.split(/\s+/) : undefined;
+  const stageLevel = () => (listening ? micLevel.level() : voice.ready() ? voice.level() : -1);
+
   return (
     <>
       <div className="scrim" ref={scrim} onClick={() => setOpen(false)} />
-      <aside className={`drawer${busy ? " busy" : ""}`} ref={drawer} role="dialog" aria-modal="true" aria-label="AI agent chat" aria-hidden={!open}>
+      <aside className={`drawer${busy ? " busy" : ""}${voiceMode ? " voice" : ""}`} ref={drawer} role="dialog" aria-modal="true" aria-label="AI agent chat" aria-hidden={!open}>
         <div className="dh">
           <span className="orb" aria-hidden="true" />
           <span className="who">
             <b>abhinav.ai</b>
-            <span>{listening ? "listening… speak now" : busy ? "thinking…" : micNote || (sound && natural.phase === "loading" ? `loading natural voice… ${natural.pct}% (one time)` : basic ? BASIC : IDLE)}</span>
+            <span>{listening ? "listening… speak now" : busy ? "thinking…" : talking ? "speaking…" : micNote || (sound && natural.phase === "loading" ? `loading natural voice… ${natural.pct}% (one time)` : basic ? BASIC : IDLE)}</span>
           </span>
           <kbd>esc</kbd>
           {canSpeak ? (
@@ -338,83 +478,91 @@ export function AgentConsole() {
               </svg>
             </button>
           ) : null}
-          <button type="button" aria-label="Close chat" onClick={() => setOpen(false)}>
-            ✕
+          <button type="button" className="x" aria-label="Close chat" onClick={() => setOpen(false)}>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
           </button>
         </div>
 
-        <div className="log" ref={log} data-lenis-prevent aria-live="polite">
-          {msgs.length === 0 ? (
-            <div className="hello">
-              <h3>Ask me anything about Abhinav.</h3>
-              <p>I answer from his real work: roles, projects, stack and awards. Start with one of these, or type your own.</p>
-              <div className="qgrid">
-                {starters.map((s) => (
-                  <button type="button" className="qcard" key={s.q} onClick={() => void ask(s.q, s)}>
-                    <small>{s.tag}</small>
-                    <b>{s.q}</b>
-                    <i>↗</i>
-                  </button>
-                ))}
+        {voiceMode ? (
+          <VoiceStage phase={phase} caption={caption} words={stageWords} progress={stageProgress} note={stageNote} level={stageLevel} onOrb={onOrb} onExit={exitVoice}>
+            {phase !== "listening" && lastBot?.phase === "done" && lastBot.full ? <Extras a={lastBot.full} jump={jump} /> : null}
+          </VoiceStage>
+        ) : (
+          <>
+          <div className="log" ref={log} data-lenis-prevent aria-live="polite">
+            {msgs.length === 0 ? (
+              <div className="hello">
+                <h3>Ask me anything about Abhinav.</h3>
+                <p>I answer from his real work: roles, projects, stack and awards. Start with one of these, or type your own.</p>
+                <div className="qgrid">
+                  {starters.map((s) => (
+                    <button type="button" className="qcard" key={s.q} onClick={() => void ask(s.q, s)}>
+                      <small>{s.tag}</small>
+                      <b>{s.q}</b>
+                      <i>↗</i>
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
-          ) : (
-            msgs.map((m) =>
-              m.role === "me" ? (
-                <div className="msg me" key={m.id}>
-                  {m.text}
-                </div>
-              ) : (
-                <div className="row" key={m.id}>
-                  <span className={`orb sm${m.phase === "done" ? "" : " live"}`} aria-hidden="true" />
-                  <div className="body">
-                    {m.phase === "thinking" ? (
-                      <div className="think">
-                        <u>
-                          <i />
-                          <i />
-                          <i />
-                        </u>
-                        <span>scanning Abhinav&apos;s profile</span>
-                      </div>
-                    ) : (
-                      <div className={`msg${m.phase === "typing" ? " typing" : ""}`}>{m.text}</div>
-                    )}
-                    {m.phase === "done" && m.full ? <Extras a={m.full} jump={jump} /> : null}
+            ) : (
+              msgs.map((m) =>
+                m.role === "me" ? (
+                  <div className="msg me" key={m.id}>
+                    {m.text}
                   </div>
-                </div>
-              ),
-            )
-          )}
-        </div>
+                ) : (
+                  <div className="row" key={m.id}>
+                    <span className={`orb sm${m.phase === "done" ? "" : " live"}`} aria-hidden="true" />
+                    <div className="body">
+                      {m.phase === "thinking" ? (
+                        <div className="think">
+                          <u>
+                            <i />
+                            <i />
+                            <i />
+                          </u>
+                          <span>scanning Abhinav&apos;s profile</span>
+                        </div>
+                      ) : (
+                        <div className={`msg${m.phase === "typing" ? " typing" : ""}`}>{m.text}</div>
+                      )}
+                      {m.phase === "done" && m.full ? <Extras a={m.full} jump={jump} /> : null}
+                    </div>
+                  </div>
+                ),
+              )
+            )}
+          </div>
 
-        <div className="sug">
-          {!busy && asked.length > 0
-            ? rest.map((s) => (
-                <button type="button" key={s.q} onClick={() => void ask(s.q, s)}>
-                  {s.q}
-                </button>
-              ))
-            : null}
-        </div>
+          <div className="sug">
+            {!busy && asked.length > 0
+              ? rest.map((s) => (
+                  <button type="button" key={s.q} onClick={() => void ask(s.q, s)}>
+                    {s.q}
+                  </button>
+                ))
+              : null}
+          </div>
 
-        <form className="inp" onSubmit={onSubmit}>
-          <label htmlFor="q" className="sr">
-            Ask a question
-          </label>
-          <input ref={input} id="q" type="text" placeholder={listening ? "Listening…" : canHear ? "Ask, or tap the mic to talk…" : "Ask about roles, projects, stack…"} autoComplete="off" maxLength={400} />
-          {canHear ? (
-            <button type="button" className={`mic${listening ? " rec" : ""}`} aria-label={listening ? "Stop listening" : "Ask by voice"} aria-pressed={listening} disabled={busy && !listening} onClick={toggleMic}>
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <rect x="9" y="3.5" width="6" height="11" rx="3" />
-                <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5" />
-              </svg>
+          <form className="inp" onSubmit={onSubmit}>
+            <label htmlFor="q" className="sr">
+              Ask a question
+            </label>
+            <input ref={input} id="q" type="text" placeholder={canHear ? "Ask, or press Talk…" : "Ask about roles, projects, stack…"} autoComplete="off" maxLength={400} />
+            {canHear ? (
+              <button type="button" className="talk" aria-label="Talk to the agent by voice" disabled={busy} onClick={enterVoice}>
+                <span className="orb" aria-hidden="true" />
+                <b>Talk</b>
+              </button>
+            ) : null}
+            <button type="submit" aria-label="Send" disabled={busy}>
+              ↑
             </button>
-          ) : null}
-          <button type="submit" aria-label="Send" disabled={busy}>
-            ↑
-          </button>
-        </form>
+          </form>
+          </>
+        )}
       </aside>
     </>
   );
