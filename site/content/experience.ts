@@ -11,6 +11,8 @@ export type Mission = {
   logo: string;
   logoFull?: boolean;
   short: string;
+  /* the company's own site, shown as a button beside the name */
+  site?: string;
 };
 
 /* Oldest first: the flight path on the page runs left to right in this order. */
@@ -26,6 +28,7 @@ export const missions: Mission[] = [
     logo: "/logos/co-xrverse.jpg",
     logoFull: true,
     short: "XR-VERSE",
+    site: "https://xr-verse.vercel.app/",
   },
   {
     company: "ONDC",
@@ -59,6 +62,19 @@ export const missions: Mission[] = [
     hue: "#f0abfc",
     logo: "/logos/co-ndrf.png",
     short: "NDRF",
+  },
+  {
+    company: "Vithopia",
+    role: "Founder",
+    dates: "2025 – Present",
+    year: 2025,
+    summary: "A product engineering studio in Delhi that builds AI agents, web and mobile apps and cloud backends for clients. Shipped CodeSpirit (hackathon management SaaS), MicroKahani (short-form video) and ExpertKaro (real-time expert consultations).",
+    stack: [["React", "react"], ["Next.js", "nextjs"], ["Node.js", "expressjs"], ["MongoDB", "mongodb"], ["TypeScript", "typescript"], ["OpenAI", "openai"]],
+    hue: "#f5f5f5",
+    logo: "/logos/co-vithopia.png",
+    logoFull: true,
+    short: "Vithopia",
+    site: "https://www.vithopia.com/",
   },
   {
     company: "Aspora",

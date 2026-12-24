@@ -35,6 +35,13 @@ export const roleDetails: Record<string, string[]> = {
     "Works on Java (Spring Boot) microservices: idempotent transaction-lifecycle APIs, payout-partner integrations, webhook retry and reconciliation.",
     "The platform serves 800K+ users and $4B+ annual volume across 4 corridors.",
   ],
+  Vithopia: [
+    "Abhinav founded Vithopia in 2025. It is an AI-powered digital ecosystem and automation platform, run as a product engineering agency based in Delhi.",
+    "Services: AI agents and machine learning, website development, mobile app development, cloud infrastructure and backend, SEO and optimisation.",
+    "Client work shown on its site: CodeSpirit (event and hackathon management SaaS), MicroKahani (short-form storytelling video platform with creator monetisation), ExpertKaro (real-time expert consultation platform). It also lists AccessWay and BUDY, a 3D AI study avatar.",
+    "Typical stack: React, Next.js, React Native, Node.js, MongoDB, Redis, Azure, Razorpay.",
+    "Website: https://www.vithopia.com/",
+  ],
   NDRF: [
     "Led Sangrakshan with the NDRF 8th Battalion under a formal MoU with the Ministry of Home Affairs.",
     "Architected real-time multiplayer drills, posture tracking and AI-assisted guidance; focused on stability, latency and realistic scenarios.",
@@ -55,6 +62,7 @@ export const roleDetails: Record<string, string[]> = {
     "Founding member of an AR/VR services startup building custom metaverse environments for businesses.",
     "Pitched AR/VR solutions to 50+ clients and secured partnerships. Runner-up at the FISHTANK Pitchathon.",
     "Stack: Unity, Unreal, Web3.js, Solidity, Flutter, MERN.",
+    "Website: https://xr-verse.vercel.app/",
   ],
 };
 
@@ -77,8 +85,10 @@ export const projectDetails: Record<string, { stack: string; features: string[];
       "AI voice guidance for visually impaired users",
       "Crowdsourced accessibility reviews with a data-validation pipeline",
       "Accessibility certifications and ratings for businesses",
+      "Optional smart-glasses companion for hands-free obstacle detection, with bone-conduction audio and haptic alerts",
+      "Entered in Microsoft Imagine Cup 2026, built on Microsoft Azure AI services",
     ],
-    link: "https://www.youtube.com/watch?v=4eZ0nuKH_H0",
+    link: "https://www.accessway.xyz/ (website); demo video https://www.youtube.com/watch?v=4eZ0nuKH_H0",
   },
   cryptxchange: {
     stack: "MERN, Solidity, Web3.js, Node.js, MongoDB, IPFS, TensorFlow, biometric AI, Voiceflow",
