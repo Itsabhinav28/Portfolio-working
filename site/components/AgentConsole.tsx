@@ -335,9 +335,17 @@ export function AgentConsole() {
   };
   /* voice mode takes the whole screen: the page fades out and the stars rush past once */
   useEffect(() => {
-    document.documentElement.classList.toggle("voice", voiceMode);
+    const el = document.documentElement;
+    /* the fade is switched on only around voice mode: left on always, it breaks the intro's entrance of the nav and the astronaut */
+    let t = 0;
+    if (voiceMode) el.classList.add("vfade");
+    else t = window.setTimeout(() => el.classList.remove("vfade"), 800);
+    el.classList.toggle("voice", voiceMode);
     if (voiceMode && !prefersReducedMotion()) gsap.timeline().to(world.warp, { boost: 0.09, duration: 0.5, ease: "power2.in" }).to(world.warp, { boost: 0, duration: 1.4, ease: "power2.out" });
-    return () => document.documentElement.classList.remove("voice");
+    return () => {
+      window.clearTimeout(t);
+      el.classList.remove("voice");
+    };
   }, [voiceMode]);
   useEffect(() => {
     if (!voiceMode || !relisten.current || talking || busy || listening) return;
