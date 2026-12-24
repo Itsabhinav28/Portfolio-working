@@ -265,7 +265,11 @@ export function AgentConsole() {
     r.interimResults = true;
     r.continuous = false;
     let said = "";
+    /* Safari says nothing at all when the microphone is refused, so give up if it never opens.
+       Hearing anything at all also counts as open, for browsers that do not report the mic starting. */
+    let live = false;
     r.onresult = (e) => {
+      live = true;
       said = Array.from(e.results, (x) => x[0].transcript).join(" ").trim();
       setHeard(said);
     };
@@ -274,8 +278,6 @@ export function AgentConsole() {
       else if (e.error === "no-speech") setMicNote("I didn't catch that. Tap the orb and try again.");
       else if (e.error !== "aborted") setMicNote("Voice input isn't working in this browser right now. You can type instead.");
     };
-    /* Safari says nothing at all when the microphone is refused, so give up if it never opens */
-    let live = false;
     r.onaudiostart = () => { live = true; };
     const giveUp = window.setTimeout(() => {
       if (live || rec.current !== r) return;
