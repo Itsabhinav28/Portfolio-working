@@ -308,3 +308,11 @@ footer a{color:inherit;opacity:.7;text-decoration:underline;text-underline-offse
 .credits{max-width:640px;margin:0 auto;padding:clamp(40px,12vh,120px) 24px;font-size:14px;line-height:1.7}
 .credits h1{font-family:var(--display);font-size:clamp(28px,5vw,44px);margin:28px 0 18px}
 .credits ul{margin:0;padding-left:18px}.credits a{color:inherit;text-underline-offset:3px}
+
+/* voice */
+.dh button.snd{display:grid;place-items:center;color:var(--mute)}.dh button.snd:hover{rotate:none}.dh button.snd.on{color:#a5f3fc;border-color:rgba(165,243,252,.5)}
+.inp button.mic{display:grid;place-items:center;background:transparent;border:1px solid var(--line);color:var(--ink)}.inp button.mic:hover{background:rgba(255,255,255,.1)}
+.inp button.mic.rec{background:#f43f5e;border-color:#f43f5e;color:#fff;animation:micpulse 1.2s ease-out infinite}
+.inp button.mic:disabled{opacity:.4}
+@keyframes micpulse{0%{box-shadow:0 0 0 0 rgba(244,63,94,.6)}100%{box-shadow:0 0 0 14px rgba(244,63,94,0)}}
+@media (prefers-reduced-motion:reduce){.inp button.mic.rec{animation:none}}

@@ -7,6 +7,7 @@ import { starters, type AgentAnswer, type AgentCard } from "@/content/agent";
 import { agentBus } from "@/lib/agent-bus";
 import { finePointer, goTo, prefersReducedMotion, runtime } from "@/lib/runtime";
 import { world } from "@/lib/motion/scope";
+import { voice, type VoiceState } from "@/lib/voice";
 import type { Effect } from "@/content/eggs";
 import type { SectionId } from "@/content/site";
 
@@ -21,12 +22,39 @@ const OFFLINE: AgentAnswer = {
   sources: [{ label: "Contact", to: "contact" }],
 };
 
+/* the browser's own speech engines: free, no key, nothing on our server */
+type Recognizer = {
+  lang: string;
+  interimResults: boolean;
+  continuous: boolean;
+  start: () => void;
+  stop: () => void;
+  abort: () => void;
+  onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null;
+  onend: (() => void) | null;
+  onerror: ((e: { error: string }) => void) | null;
+};
+const recognizerClass = () => {
+  const w = window as unknown as { SpeechRecognition?: new () => Recognizer; webkitSpeechRecognition?: new () => Recognizer };
+  return w.SpeechRecognition ?? w.webkitSpeechRecognition;
+};
+const pickVoice = () => {
+  const en = window.speechSynthesis.getVoices().filter((v) => v.lang.startsWith("en"));
+  return en.find((v) => /natural|google uk english male|daniel|samantha/i.test(v.name)) ?? en.find((v) => v.default) ?? en[0];
+};
+
 export function AgentConsole() {
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [busy, setBusy] = useState(false);
   const [asked, setAsked] = useState<string[]>([]);
   const [basic, setBasic] = useState(false);
+  const [canHear, setCanHear] = useState(false);
+  const [canSpeak, setCanSpeak] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [sound, setSound] = useState(false);
+  const [micNote, setMicNote] = useState("");
+  const [natural, setNatural] = useState<VoiceState>({ phase: "off", pct: 0 });
 
   const drawer = useRef<HTMLElement>(null);
   const scrim = useRef<HTMLDivElement>(null);
@@ -40,6 +68,29 @@ export function AgentConsole() {
   const gagUsed = useRef(false);
   const msgsRef = useRef<Msg[]>([]);
   msgsRef.current = msgs;
+  const rec = useRef<Recognizer | null>(null);
+  const soundRef = useRef(false);
+  soundRef.current = sound;
+
+  /* read an answer aloud, one sentence at a time so long answers are not cut off */
+  const say = (text: string) => {
+    if (!soundRef.current) return;
+    /* the natural voice when it is loaded, the browser's own voice until then */
+    if (voice.say(text) || !("speechSynthesis" in window)) return;
+    window.speechSynthesis.cancel();
+    const v = pickVoice();
+    for (const part of text.match(/[^.!?]+[.!?]*/g) ?? [text]) {
+      const u = new SpeechSynthesisUtterance(part.trim());
+      if (v) u.voice = v;
+      u.lang = v?.lang ?? "en-US";
+      u.rate = 1.03;
+      window.speechSynthesis.speak(u);
+    }
+  };
+  const hush = () => {
+    voice.stop();
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  };
 
   const patch = (id: number, change: Partial<Extract<Msg, { role: "bot" }>>) =>
     setMsgs((list) => list.map((m) => (m.id === id && m.role === "bot" ? { ...m, ...change } : m)));
@@ -64,6 +115,7 @@ export function AgentConsole() {
   /* ask a question: a suggested one answers from local data, anything else goes to the server */
   const ask = useCallback(async (question: string, starter?: AgentAnswer) => {
     if (busyRef.current) return;
+    hush();
     busyRef.current = true;
     setBusy(true);
     setOpen(true);
@@ -104,6 +156,7 @@ export function AgentConsole() {
       setBusy(false);
       if (full.effect) play(full.effect);
     };
+    say(full.answer);
     if (reduced) return finish();
 
     const words = full.answer.split(" ");
@@ -119,6 +172,68 @@ export function AgentConsole() {
     }, 32);
     timers.current.push(t);
   }, []);
+
+  /* voice: show the controls only where the browser has them */
+  useEffect(() => {
+    setCanHear(!!recognizerClass());
+    setCanSpeak("speechSynthesis" in window || voice.supported());
+    voice.onChange(setNatural);
+    if ("speechSynthesis" in window) window.speechSynthesis.getVoices();
+    return () => {
+      rec.current?.abort();
+      hush();
+    };
+  }, []);
+  useEffect(() => {
+    if (open) return;
+    rec.current?.abort();
+    hush();
+  }, [open]);
+
+  const toggleMic = () => {
+    if (listening) return rec.current?.stop();
+    const Rec = recognizerClass();
+    if (!Rec || busyRef.current) return;
+    hush();
+    setMicNote("");
+    setSound(true);
+    soundRef.current = true;
+    if (voice.supported()) voice.start();
+    const r = new Rec();
+    rec.current = r;
+    r.lang = "en-IN";
+    r.interimResults = true;
+    r.continuous = false;
+    let heard = "";
+    r.onresult = (e) => {
+      heard = Array.from(e.results, (x) => x[0].transcript).join(" ").trim();
+      if (input.current) input.current.value = heard;
+    };
+    r.onerror = (e) => {
+      if (e.error === "not-allowed" || e.error === "service-not-allowed") setMicNote("Microphone is blocked. Allow it in your browser to talk.");
+      else if (e.error === "no-speech") setMicNote("I didn't catch that. Tap the mic and try again.");
+    };
+    r.onend = () => {
+      setListening(false);
+      rec.current = null;
+      if (!heard || !input.current) return;
+      input.current.value = "";
+      const known = starters.find((s) => s.q.toLowerCase() === heard.toLowerCase());
+      void ask(heard.slice(0, 400), known);
+    };
+    try {
+      r.start();
+      setListening(true);
+    } catch {
+      setMicNote("Couldn't start the microphone.");
+    }
+  };
+
+  const toggleSound = () => {
+    if (sound) hush();
+    else if (voice.supported()) voice.start();
+    setSound(!sound);
+  };
 
   /* buttons anywhere on the page, and the keyboard */
   useEffect(() => {
@@ -212,9 +327,17 @@ export function AgentConsole() {
           <span className="orb" aria-hidden="true" />
           <span className="who">
             <b>abhinav.ai</b>
-            <span>{busy ? "thinking…" : basic ? BASIC : IDLE}</span>
+            <span>{listening ? "listening… speak now" : busy ? "thinking…" : micNote || (sound && natural.phase === "loading" ? `loading natural voice… ${natural.pct}% (one time)` : basic ? BASIC : IDLE)}</span>
           </span>
           <kbd>esc</kbd>
+          {canSpeak ? (
+            <button type="button" className={`snd${sound ? " on" : ""}`} aria-label={sound ? "Turn spoken answers off" : "Turn spoken answers on"} aria-pressed={sound} title={sound ? "Spoken answers on" : "Spoken answers off"} onClick={toggleSound}>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />
+                {sound ? <path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" /> : <path d="M16 9.5l5 5M21 9.5l-5 5" />}
+              </svg>
+            </button>
+          ) : null}
           <button type="button" aria-label="Close chat" onClick={() => setOpen(false)}>
             ✕
           </button>
@@ -279,7 +402,15 @@ export function AgentConsole() {
           <label htmlFor="q" className="sr">
             Ask a question
           </label>
-          <input ref={input} id="q" type="text" placeholder="Ask about roles, projects, stack…" autoComplete="off" maxLength={400} />
+          <input ref={input} id="q" type="text" placeholder={listening ? "Listening…" : canHear ? "Ask, or tap the mic to talk…" : "Ask about roles, projects, stack…"} autoComplete="off" maxLength={400} />
+          {canHear ? (
+            <button type="button" className={`mic${listening ? " rec" : ""}`} aria-label={listening ? "Stop listening" : "Ask by voice"} aria-pressed={listening} disabled={busy && !listening} onClick={toggleMic}>
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect x="9" y="3.5" width="6" height="11" rx="3" />
+                <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5" />
+              </svg>
+            </button>
+          ) : null}
           <button type="submit" aria-label="Send" disabled={busy}>
             ↑
           </button>
