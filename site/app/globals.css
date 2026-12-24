@@ -373,3 +373,9 @@ html.voice .scrim{background:radial-gradient(60% 55% at 50% 42%,rgba(46,26,110,.
 .dh button.x{display:grid;place-items:center}
 .vexit{display:inline-flex;align-items:center;gap:8px}
 .vtext>*{max-width:100%}
+
+/* a company's or project's own site, as a button beside its title */
+.ttl{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px}.ttl h3{margin:0}
+.visit{display:inline-flex;align-items:center;gap:7px;padding:7px 13px 7px 9px;border-radius:999px;background:#f4f5fb;color:#0b0c22;font-size:13px;font-weight:600;line-height:1;text-decoration:none;white-space:nowrap;transition:transform .2s,box-shadow .2s}
+.visit:hover{transform:translateY(-1px);box-shadow:0 0 22px rgba(255,255,255,.35)}
+.visit:focus-visible{outline:2px solid #67e8f9;outline-offset:3px}

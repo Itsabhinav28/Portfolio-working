@@ -153,7 +153,18 @@ export function Projects() {
             </Orbit>
             <div className="copy">
               <span className="mono">{p.tag}</span>
-              <h3>{p.name}</h3>
+              <div className="ttl">
+                <h3>{p.name}</h3>
+                {p.site ? (
+                  <a className="visit" href={p.site} target="_blank" rel="noopener noreferrer">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                      <circle cx="12" cy="12" r="9" />
+                      <path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18" />
+                    </svg>
+                    Visit site <span aria-hidden="true">↗</span>
+                  </a>
+                ) : null}
+              </div>
               <p>{p.blurb}</p>
               <div className="chips">
                 {p.chips.map((c) => (
@@ -205,15 +216,26 @@ export function Experience() {
                 <span className="mono">
                   Mission {two(i + 1)} · {m.dates}
                 </span>
-                <h3>
-                  {m.company}
-                  {m.note ? (
-                    <>
-                      {" "}
-                      <small>{m.note}</small>
-                    </>
+                <div className="ttl">
+                  <h3>
+                    {m.company}
+                    {m.note ? (
+                      <>
+                        {" "}
+                        <small>{m.note}</small>
+                      </>
+                    ) : null}
+                  </h3>
+                  {m.site ? (
+                    <a className="visit" href={m.site} target="_blank" rel="noopener noreferrer">
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="9" />
+                        <path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18" />
+                      </svg>
+                      Visit site <span aria-hidden="true">↗</span>
+                    </a>
                   ) : null}
-                </h3>
+                </div>
                 <p className="role">{m.role}</p>
                 <p>{m.summary}</p>
                 <ul className="payload">

@@ -8,6 +8,8 @@ export type Project = {
   orbit: [string[], string[]];
   facts: { big: string; small: string }[];
   alt: string;
+  /* the project's own site, shown as a button beside the name */
+  site?: string;
 };
 
 export const projects: Project[] = [
@@ -37,6 +39,7 @@ export const projects: Project[] = [
       { big: "Dubai", small: "honoured by the UAE VP" },
     ],
     alt: "AccessWay accessibility platform",
+    site: "https://www.accessway.xyz/",
   },
   {
     slug: "cryptxchange",
