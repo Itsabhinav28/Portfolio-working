@@ -18,7 +18,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 
 #sky,#fx{position:fixed;inset:0;width:100%;height:100%;z-index:0}
 #fx{filter:blur(26px) saturate(1.35)}
-main{position:relative;z-index:1}
+/* the hero portrait is wider than a phone; without the clip it widens the whole page */
+main{position:relative;z-index:1;overflow-x:clip}
 html:not(.rm):not(.go) main,html:not(.rm):not(.go) .nav,html:not(.rm):not(.go) .guide{visibility:hidden}
 @keyframes orb{from{transform:rotateX(72deg) rotate(0deg)}to{transform:rotateX(72deg) rotate(360deg)}}
 @keyframes bob{50%{translate:0 -10px;rotate:-5deg}}
