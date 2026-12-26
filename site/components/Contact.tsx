@@ -1,7 +1,8 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
-import { emailjs, profile } from "@/content/site";
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
+import { booking, emailjs, profile, showCall } from "@/content/site";
+import { startContactScene } from "@/lib/contact-scene";
 import { prefersReducedMotion, runtime } from "@/lib/runtime";
 import { SectionLink } from "./Links";
 
@@ -11,6 +12,9 @@ type Status = { text: string; busy?: boolean };
 
 const sentAt = () =>
   new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true }) + " IST";
+
+const timeThere = () => new Intl.DateTimeFormat("en-US", { timeZone: booking.timeZone, hour: "numeric", minute: "2-digit" }).format(new Date());
+const CALL_LINE = "30 minutes on Google Meet. Pick any time that suits you.";
 
 /* the inline fields grow with what is typed, so a long name or email is never cut off */
 const fit = (e: FormEvent<HTMLInputElement>) => {
@@ -24,6 +28,43 @@ export function Contact() {
   const nameRef = useRef<HTMLInputElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const mailRef = useRef<HTMLAnchorElement>(null);
+  const sectionRef = useRef<HTMLElement>(null);
+  const linesRef = useRef<HTMLCanvasElement>(null);
+  const globeRef = useRef<HTMLCanvasElement>(null);
+  const tagRef = useRef<HTMLDivElement>(null);
+  const callRef = useRef<HTMLAnchorElement>(null);
+  const scene = useRef<ReturnType<typeof startContactScene> | null>(null);
+  const [clock, setClock] = useState("");
+  const [call, setCall] = useState(CALL_LINE);
+  const callTimer = useRef(0);
+
+  useEffect(() => {
+    scene.current = startContactScene({ section: sectionRef.current!, lines: linesRef.current!, globe: globeRef.current!, tag: tagRef.current!, button: callRef.current });
+    const tick = () => setClock(timeThere());
+    tick();
+    const t = window.setInterval(tick, 15000);
+    /* coming back from the booking page with the back button */
+    const back = () => setCall(CALL_LINE);
+    window.addEventListener("pageshow", back);
+    return () => {
+      scene.current?.stop();
+      window.clearInterval(t);
+      window.clearTimeout(callTimer.current);
+      window.removeEventListener("pageshow", back);
+    };
+  }, []);
+
+  /* a pulse runs along the signal to Delhi, then Google's booking page opens */
+  const book = (e: MouseEvent<HTMLAnchorElement>) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || prefersReducedMotion()) return;
+    e.preventDefault();
+    scene.current?.pulse();
+    setCall("Connected. Opening the calendar…");
+    window.clearTimeout(callTimer.current);
+    callTimer.current = window.setTimeout(() => {
+      window.location.assign(booking.url);
+    }, 1250);
+  };
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -52,6 +93,7 @@ export function Contact() {
     const message = `Hi Abhinav, I'm ${name}${org ? ` from ${org}` : ""}. I'd like to talk about ${topic}. Reach me at ${email}.${note ? `\n\n${note}` : ""}`;
     setStatus({ text: "Transmitting…", busy: true });
     runtime.signal?.();
+    scene.current?.pulse();
 
     try {
       const res = await fetch("https://api.emailjs.com/api/v1.0/email/send", {
@@ -103,20 +145,31 @@ export function Contact() {
   }
 
   return (
-    <section className="contact" id="contact">
-      <div className="horizon" aria-hidden="true" />
+    <section className="contact" id="contact" ref={sectionRef}>
+      <canvas className="lines" ref={linesRef} aria-hidden="true" />
       <div className="mono eyebrow">contact</div>
-      <p className="bigline">
+      <h2 className="rise">
+        Let&apos;s get on the
+        <br />
+        <span className="grad">same wavelength.</span>
+      </h2>
+      <div className="earth">
+        <canvas ref={globeRef} role="img" aria-label={`A globe turning to India, with a light on ${booking.city}, where Abhinav is`} />
+      </div>
+      <div className="here" ref={tagRef}>
         <span>
-          <i>Let&apos;s build</i>
+          <b>{booking.city}, India</b>
+          <small>{clock ? `${clock} here now` : ""}</small>
         </span>
-        <span>
-          <i className="grad">something</i>
-        </span>
-        <span>
-          <i>real.</i>
-        </span>
-      </p>
+      </div>
+      {showCall ? (
+        <div className="callrow">
+          <a ref={callRef} className="mag pri" href={booking.url} onClick={book}>
+            Book a call
+          </a>
+          <p role="status">{call}</p>
+        </div>
+      ) : null}
       <form className="tx" id="tx" noValidate onSubmit={onSubmit}>
         <p className="say">
           Hi Abhinav, I&apos;m <input ref={nameRef} id="c-name" onInput={fit} name="name" type="text" placeholder="your name" aria-label="Your name" autoComplete="name" maxLength={80} />{" "}
@@ -129,18 +182,12 @@ export function Contact() {
           </select>
           . Reach me at <input ref={emailRef} id="c-email" onInput={fit} name="email" type="email" placeholder="your email" aria-label="Your email" autoComplete="email" maxLength={120} />.
         </p>
-        <label htmlFor="c-note" className="mono">
-          Anything else? Optional.
-        </label>
-        <textarea id="c-note" name="note" rows={2} maxLength={2000} />
         <input className="sr" type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" />
         <div className="cta">
+          <textarea id="c-note" name="note" rows={1} maxLength={2000} placeholder="Anything else? Optional." aria-label="Anything else? Optional." />
           <button className="mag pri" type="submit" data-cur="Send" disabled={status.busy}>
             {status.busy ? "Transmitting…" : "Transmit signal"}
           </button>
-          <SectionLink className="mag" to="home" cur="Top">
-            Back to top
-          </SectionLink>
         </div>
         <span className="mono tx-msg" role="status">
           {status.text}
@@ -173,6 +220,7 @@ export function Contact() {
         <span>
           © {new Date().getFullYear()} {profile.fullName}. <a href="/credits">Credits</a>
         </span>
+        <SectionLink to="home">Back to top</SectionLink>
         <span>{profile.location}</span>
       </footer>
     </section>

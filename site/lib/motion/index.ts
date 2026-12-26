@@ -21,7 +21,17 @@ export function startMotion(): () => void {
   const fine = window.matchMedia("(hover:hover)").matches;
 
   /* smooth scrolling drives every scroll-linked scene */
-  const lenis = new Lenis({ lerp: 0.085 });
+  const lenis = new Lenis({
+    lerp: 0.085,
+    /* among the projects a hard flick may not run far ahead of what is on screen, so they pass at one steady pace */
+    virtualScroll(d) {
+      if (runtime.calm && d.event.type === "wheel") {
+        const way = Math.sign(d.deltaY), ahead = (lenis.targetScroll - lenis.animatedScroll) * way;
+        d.deltaY = way * Math.min(Math.abs(d.deltaY), Math.max(0, window.innerHeight * 0.26 - ahead));
+      }
+      return true;
+    },
+  });
   runtime.lenis = lenis;
   lenis.on("scroll", ScrollTrigger.update);
   scope.tick((t) => lenis.raf(t * 1000));
@@ -46,7 +56,6 @@ export function startMotion(): () => void {
   runtime.signal = () => {
     gsap.fromTo(world.light, { nova: 0.9 }, { nova: 0, duration: 1.8, ease: "power2.out" });
     gsap.fromTo(world.warp, { boost: 0.05 }, { boost: 0, duration: 1.6, ease: "power2.out" });
-    gsap.fromTo(".horizon", { filter: "brightness(2.2)" }, { filter: "brightness(1)", duration: 1.6 });
   };
   scope.add(() => (runtime.signal = null));
 

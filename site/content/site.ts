@@ -60,8 +60,16 @@ export const scenes: Record<SectionId, { light: Partial<Record<"aurora" | "nebul
   path: { light: { aurora: 0.2, nebula: 0.22 }, tip: "Five missions so far. Scroll to fly the route." },
   awards: { light: { nebula: 0.3 }, tip: "Each win opens through its own name. Keep scrolling." },
   agent: { light: { hole: 1, nebula: 0.12 }, tip: "This is where I live. Ask me anything." },
-  contact: { light: { dawn: 1, aurora: 0.14 }, tip: "Signal is open. Say hello." },
+  contact: { light: { dawn: 0.3, aurora: 0.16, nebula: 0.3 }, tip: "Signal is open. Say hello." },
 };
+
+/* "Book a call" opens this public Google Calendar booking page. Set the variable to another link to change it, or to nothing to hide the button. */
+export const booking = {
+  url: process.env.NEXT_PUBLIC_BOOKING_URL ?? "https://calendar.app.google/kLrxETwRxyX7QLSR6",
+  timeZone: "Asia/Kolkata",
+  city: "Delhi",
+};
+export const showCall = !!booking.url;
 
 /* EmailJS identifiers are public by design (they already ship in the old site's browser code). */
 export const emailjs = {

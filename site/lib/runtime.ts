@@ -9,7 +9,9 @@ export const runtime: {
   signal: (() => void) | null;
   /* where to scroll so the nth project, role or award is on screen; set by the motion layer */
   itemY: ((kind: ItemKind, index: number) => number | null) | null;
-} = { lenis: null, signal: null, itemY: null };
+  /* true while the projects are pinned: scrolling keeps an even top speed there */
+  calm: boolean;
+} = { lenis: null, signal: null, itemY: null, calm: false };
 
 export const prefersReducedMotion = () =>
   typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;

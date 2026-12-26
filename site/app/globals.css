@@ -103,6 +103,10 @@ h2{margin:0;font-size:clamp(34px,5vw,76px);font-weight:800;line-height:1;letter-
 .pl{z-index:4;position:absolute;left:74%;top:50%;width:min(36vw,50vh);aspect-ratio:1;translate:-50% -50%;pointer-events:none}
 .globe{position:absolute;inset:15%;z-index:2;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 32% 26%,#33379a,#10122e 58%,#04050d);box-shadow:0 0 0 1px rgba(255,255,255,.28),0 0 90px rgba(139,92,246,.65),0 0 200px rgba(34,211,238,.28),inset -26px -22px 60px rgba(0,0,0,.7)}
 .glyph{position:absolute;inset:19%;background:linear-gradient(135deg,#a5f3fc,#a78bfa 55%,#f0abfc);-webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat}
+/* with the hologram running, the planet becomes clear glass around it */
+.holo-on .globe{overflow:visible;background:radial-gradient(circle at 50% 108%,rgba(139,92,246,.30),transparent 46%),radial-gradient(circle,transparent 62%,rgba(139,92,246,.16) 71%);box-shadow:0 0 0 1px rgba(255,255,255,.2),0 0 70px rgba(139,92,246,.28),inset 0 0 44px rgba(103,232,249,.12)}
+.holo-on .glyph{display:none}
+.holo{position:absolute;left:-25%;top:-25%;width:150%;height:150%;max-width:none;pointer-events:none}
 .ell{position:absolute;left:50%;top:50%;translate:-50% -50%;border-radius:50%;border:1px solid rgba(255,255,255,.3);z-index:0;pointer-events:none}
 .ell.f{z-index:3;clip-path:inset(50% -4px -4px -4px)}
 .chip{position:absolute;left:50%;top:50%;z-index:4;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#f4f5fb;box-shadow:0 0 0 1px rgba(255,255,255,.5),0 0 22px rgba(103,232,249,.55);will-change:transform}
@@ -261,12 +265,37 @@ button.mag{cursor:pointer}
 .inp button{flex:none;width:48px;height:48px;border:0;border-radius:14px;background:#fff;color:#04050d;font-size:20px;font-weight:700;transition:scale .2s,background .2s}.inp button:hover{scale:1.08;background:#a5f3fc}
 @media (max-width:640px){.qgrid{grid-template-columns:1fr}.dh kbd{display:none}.row{max-width:100%}}
 
-/* contact */
-.horizon{position:absolute;left:50%;top:74%;width:230vw;aspect-ratio:1;translate:-50% 0;border-radius:50%;background:#03040a;box-shadow:0 -2px 0 rgba(207,250,254,.95),0 -26px 70px rgba(34,211,238,.5),0 -90px 220px rgba(139,92,246,.5),inset 0 60px 120px rgba(34,211,238,.12)}
-.contact>*:not(.horizon){position:relative}
-.contact{position:relative;overflow:hidden;min-height:100vh;display:flex;flex-direction:column;justify-content:center;gap:40px;padding:14vh 6vw 6vh}
-.bigline{margin:0;font-size:clamp(40px,7.6vw,128px);font-weight:800;line-height:.88;letter-spacing:-.04em;text-transform:uppercase}
-.bigline span{display:block;overflow:hidden;padding-bottom:.08em}.bigline span i{display:block;font-style:normal}
+/* contact: one screen. The words and the form sit on the left, the Earth on the right, and signals run between them */
+.contact{position:relative;overflow:hidden;min-height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:min(16px,1.9vh);padding:84px 6vw 14px}
+.contact>*{position:relative;z-index:2}
+.contact>.lines{z-index:1;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.contact h2{font-size:clamp(34px,min(4.7vw,8.4vh),76px)}
+.contact>.earth{--g:min(60vw,100vh);z-index:0;position:absolute;left:calc(74% - var(--g)/2);top:calc(50% - var(--g)/2 + 6px);width:var(--g);aspect-ratio:1;pointer-events:none}
+.earth canvas{display:block;width:100%;height:100%;pointer-events:auto;cursor:grab;touch-action:pan-y}.earth canvas:active{cursor:grabbing}
+.contact>.here{position:absolute;left:0;top:0;z-index:2;opacity:0;pointer-events:none}
+.here span{position:absolute;left:30px;bottom:30px;display:flex;flex-direction:column;gap:1px;padding:9px 14px;border:1px solid rgba(165,243,252,.35);border-radius:14px 14px 14px 4px;background:rgba(6,8,24,.78);backdrop-filter:blur(8px);white-space:nowrap}
+.here b{font-size:16px;font-weight:700}.here small{min-height:15px;font-family:var(--mono);font-size:11.5px;color:#a5f3fc}
+.callrow{display:flex;flex-direction:column;align-items:flex-start;gap:16px;padding:16px 0 8px}
+.callrow .mag:hover,.callrow .mag:focus-visible{box-shadow:0 0 60px rgba(103,232,249,.5)}
+.callrow p{margin:0;min-height:20px;font-size:15px;color:#d3d4ea}
+.contact .tx{width:min(100%,640px);gap:12px;padding:16px 20px;border-radius:22px}
+.contact .say{font-size:clamp(17px,1.35vw,20px);line-height:1.7}.contact .say input,.contact .say select{min-height:32px}
+.contact .cta{flex-wrap:nowrap;gap:10px}.contact .cta textarea{flex:1;min-width:0;min-height:48px;height:48px;resize:none}
+.contact .cta .mag{flex:none;min-height:48px;padding:0 22px;font-size:16px}
+.contact .tx-msg:empty{display:none}
+.contact .reach{width:min(100%,640px);gap:12px 24px}.contact .reach .mono{margin-bottom:4px}
+.contact .biglink{font-size:clamp(15px,1.2vw,18px)}.contact .rmail p{gap:8px 14px;flex-wrap:nowrap}.contact .soc{gap:4px 20px;max-width:190px}.contact .soc a{font-size:16px}
+.contact .cpy{margin-left:0;min-height:32px}
+.contact footer{width:100%;padding-top:14px;padding-right:130px}
+@media (max-width:900px){
+  .contact{padding-top:104px}
+  .contact>.earth{--g:min(122vw,620px);position:relative;left:calc(50% - var(--g)/2);top:auto;margin:-13vw 0 -16vw}
+  .contact .cta{flex-wrap:wrap}.contact .cta textarea{flex:1 1 100%}
+  .contact .say input,.contact .say select{min-height:44px}.contact .cpy{min-height:40px}
+  .contact footer{padding-right:90px}
+  .contact .biglink{font-size:min(3.9vw,18px)}.contact .rmail p{flex-wrap:wrap}.contact .soc{max-width:none}
+  .here span{left:4px;bottom:36px}
+}
 .cta{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
 .reach{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:28px 48px;max-width:1000px}
 .reach .mono{display:block;margin-bottom:10px;color:var(--mute)}
