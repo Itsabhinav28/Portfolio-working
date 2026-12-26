@@ -4,6 +4,8 @@ import type Lenis from "lenis";
 import { scenes, type SectionId } from "@/content/site";
 import type { initOrbits } from "./orbits";
 import { runtime } from "@/lib/runtime";
+import { projects } from "@/content/projects";
+import { initHologram } from "./hologram";
 import { $, $$, world, type Scope } from "./scope";
 
 type Orbits = ReturnType<typeof initOrbits>;
@@ -105,24 +107,33 @@ export function buildScenes(scope: Scope, orbits: Orbits, lenis: Lenis | null, f
   scope.add(() => (runtime.itemY = null));
 
   /* ---------- projects: fly to each planet, land, and the photo floods out from its centre ---------- */
+  const holo = initHologram(scope, $(".stage"), $$(".panel .globe"), projects.map((p) => `/glyphs/glyph-${p.slug}.png`));
   const mm = gsap.matchMedia();
   mm.add({ wide: "(min-width:801px)", narrow: "(max-width:800px)" }, (ctx) => {
     const at = ctx.conditions?.wide ? "74% 50%" : "50% 70%";
     const panels = $$(".panel");
     const beam = $(".beam i"), cnt = $("#cnt");
     gsap.set(panels.slice(1), { autoAlpha: 0 });
+    /* when each logo starts to form, and when it lets go again as you fly into it */
+    const forms: number[] = [], frees: number[] = [];
+    const light = () => {
+      const t = tl.time();
+      let i = 0;
+      while (i < panels.length - 1 && t >= forms[i + 1]) i++;
+      cnt.textContent = two(i + 1);
+      holo?.show(i, t < frees[i]);
+    };
     const tl = gsap.timeline({
       defaults: { ease: "power2.inOut" },
+      onUpdate: light,
       scrollTrigger: {
         trigger: ".stage",
         start: "top top",
-        end: `+=${panels.length * 150}%`,
+        end: `+=${panels.length * 210}%`,
         pin: true,
-        scrub: 0.7,
-        onUpdate(s) {
-          beam.style.transform = `scaleY(${s.progress})`;
-          cnt.textContent = two(Math.min(panels.length, Math.floor(s.progress * panels.length * 0.999) + 1));
-        },
+        scrub: 1,
+        onToggle: (s) => void (runtime.calm = s.isActive),
+        onUpdate: (s) => void (beam.style.transform = `scaleY(${s.progress})`),
       },
     });
     panels.forEach((p, i) => {
@@ -133,23 +144,29 @@ export function buildScenes(scope: Scope, orbits: Orbits, lenis: Lenis | null, f
         /* leave the last world at warp speed, then approach the next planet from far away */
         tl.to(panels[i - 1], { autoAlpha: 0, scale: 1.3, duration: 0.6, ease: "power2.in" })
           .to(K, { boost: 0.045, duration: 0.45, ease: "sine.inOut", yoyo: true, repeat: 1 }, "<")
-          .set(p, { autoAlpha: 1 })
+          .set(p, { autoAlpha: 1 });
+        forms[i] = tl.duration();
+        tl
           .fromTo(pl, { scale: 0.03, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.9, ease: "power3.out" })
           .fromTo(sys, { g: 0 }, { g: 1, duration: 0.8, ease: "back.out(1.7)" }, "<.3")
           .from(copy, { y: 70, opacity: 0, stagger: 0.08, duration: 0.6, ease: "power3.out" }, "<.25");
-      }
-      tl.to({}, { duration: 0.4 })
+      } else forms[i] = 0;
+      tl.to({}, { duration: i ? 1 : 0.6 });
+      frees[i] = tl.duration() + 0.12;
+      tl
         .to(pl, { scale: 5, opacity: 0, duration: 0.8, ease: "power2.in" })
         .to(media, { clipPath: `circle(150% at ${at})`, duration: 1 }, "<.15")
         .to(shade, { opacity: 1, duration: 1 }, "<")
         .fromTo($(".bgi", media), { scale: 1.3 }, { scale: 1, duration: 1 }, "<")
         .fromTo(fgi, { scale: 0.6, opacity: 0, y: 60 }, { scale: 1, opacity: 1, y: 0, duration: 0.7, ease: "power3.out" }, "<.35")
         .to(facts, { y: 0, opacity: 1, stagger: 0.1, duration: 0.5 }, "-=.45")
-        .to({}, { duration: 0.5 })
+        .to({}, { duration: 0.9 })
         .addLabel(`item${i}`, "-=0.3");
     });
+    light();
     lines.project = tl;
     return () => {
+      runtime.calm = false;
       delete lines.project;
       orbits.systems.forEach((s) => (s.g = 1));
     };
@@ -275,9 +292,7 @@ export function buildScenes(scope: Scope, orbits: Orbits, lenis: Lenis | null, f
   /* ---------- ask and contact reveals ---------- */
   gsap.from(".pr", { y: 60, opacity: 0, stagger: 0.1, duration: 0.9, ease: "expo.out", scrollTrigger: { trigger: ".prompts", start: "top 88%" } });
   gsap.from(".reach > *", { y: 50, opacity: 0, stagger: 0.12, duration: 1, ease: "expo.out", scrollTrigger: { trigger: ".reach", start: "top 95%" } });
-  gsap.from(".bigline i", { yPercent: 110, duration: 1.2, stagger: 0.12, ease: "expo.out", scrollTrigger: { trigger: ".bigline", start: "top 80%" } });
   gsap.from(".bh", { scale: 0.25, rotate: -90, opacity: 0, ease: "none", scrollTrigger: { trigger: ".agent", start: "top 95%", end: "top 15%", scrub: true } });
-  gsap.from(".horizon", { yPercent: 14, ease: "none", scrollTrigger: { trigger: ".contact", start: "top 90%", end: "bottom bottom", scrub: true } });
 
   /* ---------- each section has its own light in the sky, and the guide explains it ---------- */
   const tip = $("#tip"), links = $$<HTMLAnchorElement>(".nav a"), pill = $(".nav .pill");
