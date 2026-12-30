@@ -47,7 +47,7 @@ export function startContactScene({ section, lines, globe, tag, button }: Parts)
     H = section.clientHeight;
     lines.width = W * D;
     lines.height = H * D;
-    wide = window.innerWidth > 900;
+    wide = window.innerWidth > 900 || window.matchMedia("(orientation:landscape) and (max-height:500px)").matches;
     if (button) {
       const b = place(button);
       bl = b.left + b.w / 2;

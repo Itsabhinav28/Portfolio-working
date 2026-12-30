@@ -1,6 +1,8 @@
 /* Everything on the page that is "about Abhinav" lives in this folder.
    Change a job, a stat or a link here and the page and the AI agent both pick it up. */
 
+import { missionCountWord } from "./experience";
+
 export type SectionId = "home" | "about" | "work" | "path" | "awards" | "agent" | "contact";
 
 export const profile = {
@@ -57,7 +59,7 @@ export const scenes: Record<SectionId, { light: Partial<Record<"aurora" | "nebul
   home: { light: { aurora: 0.38 }, tip: "Welcome aboard. Scroll to launch." },
   about: { light: { nebula: 1 }, tip: "This nebula is where my skills formed." },
   work: { light: { nebula: 0.16 }, tip: "Each planet is a project. Keep scrolling to land on it." },
-  path: { light: { aurora: 0.2, nebula: 0.22 }, tip: "Five missions so far. Scroll to fly the route." },
+  path: { light: { aurora: 0.2, nebula: 0.22 }, tip: `${missionCountWord} missions so far. Scroll to fly the route.` },
   awards: { light: { nebula: 0.3 }, tip: "Each win opens through its own name. Keep scrolling." },
   agent: { light: { hole: 1, nebula: 0.12 }, tip: "This is where I live. Ask me anything." },
   contact: { light: { dawn: 0.3, aurora: 0.16, nebula: 0.3 }, tip: "Signal is open. Say hello." },

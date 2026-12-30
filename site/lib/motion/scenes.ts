@@ -85,9 +85,12 @@ export function buildScenes(scope: Scope, orbits: Orbits, lenis: Lenis | null, f
   gsap.to(".hero .r", { yPercent: -34, opacity: 0, ease: "none", scrollTrigger: { trigger: ".hero", start: "top top", end: "bottom 25%", scrub: true } });
   gsap.to(".prog", { scaleX: 1, ease: "none", scrollTrigger: { start: 0, end: "max", scrub: 0.3 } });
 
+  /* The pinned sections are measured in page order (refreshPriority 4 to 1). The projects one is rebuilt when a phone
+     is rotated past 800px; without the order, the sections after it would be measured too early and overlap it. */
+
   /* ---------- about: pinned, words light up, then each skill system ignites ---------- */
   gsap
-    .timeline({ scrollTrigger: { trigger: ".about", start: "top top", end: "+=220%", pin: true, scrub: 0.6 } })
+    .timeline({ scrollTrigger: { trigger: ".about", start: "top top", end: "+=220%", pin: true, refreshPriority: 4, scrub: 0.6 } })
     .to(".story .w", { opacity: 1, stagger: 0.08, ease: "none", duration: 0.3 })
     .from(".sysw", { y: 90, opacity: 0, stagger: 0.1, ease: "power3.out", duration: 0.45 }, "+=.1")
     .from(".systems .sun", { scale: 0, stagger: 0.1, ease: "back.out(3)", duration: 0.4 }, "<.05")
@@ -109,7 +112,8 @@ export function buildScenes(scope: Scope, orbits: Orbits, lenis: Lenis | null, f
   /* ---------- projects: fly to each planet, land, and the photo floods out from its centre ---------- */
   const holo = initHologram(scope, $(".stage"), $$(".panel .globe"), projects.map((p) => `/glyphs/glyph-${p.slug}.png`));
   const mm = gsap.matchMedia();
-  mm.add({ wide: "(min-width:801px)", narrow: "(max-width:800px)" }, (ctx) => {
+  /* a phone held sideways uses the wide layout even when it is under 800px across */
+  mm.add({ wide: "(min-width:801px), (orientation:landscape) and (max-height:500px)", narrow: "(max-width:800px) and (orientation:portrait), (max-width:800px) and (min-height:501px)" }, (ctx) => {
     const at = ctx.conditions?.wide ? "74% 50%" : "50% 70%";
     const panels = $$(".panel");
     const beam = $(".beam i"), cnt = $("#cnt");
@@ -129,9 +133,10 @@ export function buildScenes(scope: Scope, orbits: Orbits, lenis: Lenis | null, f
       scrollTrigger: {
         trigger: ".stage",
         start: "top top",
-        end: `+=${panels.length * 210}%`,
+        end: `+=${panels.length * 150}%`,
         pin: true,
-        scrub: 1,
+        refreshPriority: 3,
+        scrub: 0.7,
         onToggle: (s) => void (runtime.calm = s.isActive),
         onUpdate: (s) => void (beam.style.transform = `scaleY(${s.progress})`),
       },
@@ -192,7 +197,7 @@ export function buildScenes(scope: Scope, orbits: Orbits, lenis: Lenis | null, f
   };
   setProbe();
   gsap.set(mzs.slice(1), { autoAlpha: 0 });
-  const mtl = gsap.timeline({ scrollTrigger: { trigger: ".mis", start: "top top", end: `+=${mzs.length * 90}%`, pin: true, scrub: 0.6 } });
+  const mtl = gsap.timeline({ scrollTrigger: { trigger: ".mis", start: "top top", end: `+=${mzs.length * 90}%`, pin: true, refreshPriority: 2, scrub: 0.6 } });
   mtl.to({}, { duration: 0.35 }).addLabel("item0", 0.15);
   lines.role = mtl;
   mzs.forEach((m, i) => {
@@ -219,7 +224,7 @@ export function buildScenes(scope: Scope, orbits: Orbits, lenis: Lenis | null, f
   const frames: (Frame | null)[] = awA.map(() => null);
   const puts: (() => void)[] = [];
   function awFit() {
-    const W = window.innerWidth, H = window.innerHeight, mob = W < 800;
+    const W = window.innerWidth, H = window.innerHeight, flat = W > H && H <= 500, mob = W < 800 && !flat;
     awA.forEach((a, i) => {
       const sv = $<SVGSVGElement>(".awsvg", a), ar = +sv.dataset.ar!, tx = $<SVGTextElement>(".amt", a);
       let fw = mob ? W * 0.88 : W * 0.5, fh = fw / ar;
@@ -228,7 +233,7 @@ export function buildScenes(scope: Scope, orbits: Orbits, lenis: Lenis | null, f
         fh = mh;
         fw = fh * ar;
       }
-      const fx = mob ? (W - fw) / 2 : W * 0.95 - fw, fy = mob ? H * 0.79 - fh : H * 0.49 - fh / 2;
+      const fx = mob ? (W - fw) / 2 : W * 0.95 - fw, fy = mob ? H * 0.79 - fh : H * (flat ? 0.58 : 0.49) - fh / 2;
       sv.setAttribute("viewBox", `0 0 ${W} ${H}`);
       for (const e of [$<SVGElement>("image", a), $<SVGElement>(".amf", a), $<SVGElement>(".amc", a), $<SVGElement>(".amb", a)]) {
         e.setAttribute("x", String(fx));
@@ -249,6 +254,7 @@ export function buildScenes(scope: Scope, orbits: Orbits, lenis: Lenis | null, f
       start: "top top",
       end: `+=${awA.length * 130}%`,
       pin: true,
+      refreshPriority: 1,
       scrub: 0.6,
       onUpdate: (s) => void (awn.textContent = two(Math.min(awA.length, Math.floor(s.progress * awA.length * 0.999) + 1))),
     },
@@ -289,6 +295,16 @@ export function buildScenes(scope: Scope, orbits: Orbits, lenis: Lenis | null, f
   awFit();
   scope.on(window, "resize", awFit);
 
+  /* ---------- each section fades as the next one arrives, so its text never slides under the menu ---------- */
+  const leave = (el: string, trigger: string, start: string, end: string) =>
+    gsap.to(el, { opacity: 0, ease: "none", scrollTrigger: { trigger, start, end, scrub: true } });
+  leave(".about", "#work", "top 95%", "top 45%");
+  leave(".workhead", ".workhead", "top top", "+=170");
+  leave(".stage", "#path", "top 95%", "top 40%");
+  leave(".mis", "#awards", "top 95%", "top 50%");
+  leave(".awstage", ".ticker", "top 95%", "top 50%");
+  leave(".agent", "#contact", "top 90%", "top 45%");
+
   /* ---------- ask and contact reveals ---------- */
   gsap.from(".pr", { y: 60, opacity: 0, stagger: 0.1, duration: 0.9, ease: "expo.out", scrollTrigger: { trigger: ".prompts", start: "top 88%" } });
   gsap.from(".reach > *", { y: 50, opacity: 0, stagger: 0.12, duration: 1, ease: "expo.out", scrollTrigger: { trigger: ".reach", start: "top 95%" } });
@@ -324,6 +340,11 @@ export function buildScenes(scope: Scope, orbits: Orbits, lenis: Lenis | null, f
   });
   gsap.set(pill, { x: links[0].offsetLeft, width: links[0].offsetWidth });
   links[0].classList.add("act");
+  /* the menu is smaller on a phone held sideways, so the highlight is placed again after a turn */
+  scope.on(window, "resize", () => {
+    const a = links.find((n) => n.classList.contains("act"));
+    if (a) gsap.to(pill, { x: a.offsetLeft, width: a.offsetWidth, duration: 0.3, ease: "expo.out", overwrite: true });
+  });
   scope.add(() => {
     links.forEach((n) => n.classList.remove("act"));
     tip.textContent = scenes.home.tip;

@@ -1,3 +1,4 @@
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { $, world, type Scope } from "./scope";
 
 type Star = { hx: number; hy: number; z: number; b: number; ox: number; oy: number; vx: number; vy: number; ph: number; k: number };
@@ -39,6 +40,8 @@ export function initPortrait(scope: Scope) {
       add(Math.cos(a1) * r, (Math.random() - 0.5) * 0.16 + Math.cos(a1) * r * 0.25, Math.sin(a1) * r, 0.25 + Math.random() * 0.5);
     }
     card.classList.add("on");
+    /* the portrait is a different size from the photo it replaces, which moves everything below it */
+    ScrollTrigger.refresh();
     scope.add(() => card.classList.remove("on"));
 
     const D = Math.min(window.devicePixelRatio || 1, 2);

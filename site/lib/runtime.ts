@@ -9,9 +9,11 @@ export const runtime: {
   signal: (() => void) | null;
   /* where to scroll so the nth project, role or award is on screen; set by the motion layer */
   itemY: ((kind: ItemKind, index: number) => number | null) | null;
+  /* takes far menu jumps straight there behind a short fade; false when the target is near enough to scroll to */
+  jump: ((y: number) => boolean) | null;
   /* true while the projects are pinned: scrolling keeps an even top speed there */
   calm: boolean;
-} = { lenis: null, signal: null, itemY: null, calm: false };
+} = { lenis: null, signal: null, itemY: null, jump: null, calm: false };
 
 export const prefersReducedMotion = () =>
   typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -34,6 +36,8 @@ export function goTo(id: SectionId, item?: { kind: ItemKind; index: number }) {
   if (lenis) {
     /* the chat pauses smooth scrolling while it is open; make sure it is running again before the jump */
     lenis.start();
+    const y = typeof target === "number" ? target : target.getBoundingClientRect().top + window.scrollY;
+    if (runtime.jump?.(y)) return;
     lenis.scrollTo(target, { duration: 1.8, force: true });
   } else if (typeof target === "number") window.scrollTo({ top: target, behavior: "auto" });
   else target.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth" });
